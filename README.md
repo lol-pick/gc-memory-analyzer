@@ -2,36 +2,28 @@
 
 Маленький Go-сервис, который через HTTP отдаёт метрики памяти и сборщика мусора в формате **Prometheus exposition format**, а также эндпоинты `net/http/pprof` для глубокой диагностики.
 
-Сделано «по-взрослому»:
-
-- чистая архитектура (domain / formatter / transport — независимые слои);
-- никакого хардкода: всё через переменные окружения;
-- graceful shutdown по SIGINT/SIGTERM;
-- структурированный лог (`log/slog`);
-- ноль внешних зависимостей — только стандартная библиотека.
 
 ## Структура проекта
-
+ 
 ```
 gc-memory-analyzer/
-├── cmd/server/main.go                       # composition root: связывает все слои
+├── cmd/server/main.go                      
 ├── internal/
-│   ├── config/config.go                     # загрузка настроек из env
+│   ├── config/config.go                    
 │   ├── metrics/
-│   │   ├── metric.go                        # доменная модель (Metric, MetricType)
-│   │   ├── collector.go                     # интерфейс Collector (port)
-│   │   └── runtime_collector.go             # реализация: ReadMemStats + GCStats
-│   ├── formatter/prometheus.go              # сериализация в text exposition format
+│   │   ├── metric.go                       
+│   │   ├── collector.go                    
+│   │   └── runtime_collector.go            
+│   ├── formatter/prometheus.go             
 │   └── transport/http/
-│       ├── server.go                        # http.Server + маршруты + pprof
-│       └── handlers.go                      # /metrics, /healthz, индекс
-├── examples/requests.http                   # примеры curl-запросов
-├── Makefile                                 # удобные команды
+│       ├── server.go                       
+│       └── handlers.go                     
+├── examples/requests.http                  
+├── Makefile                                 
 ├── go.mod
 └── README.md
 ```
 
-Зависимости направлены строго в одну сторону: `transport → formatter → metrics`. Доменный слой (`metrics`) ничего «снаружи» не импортирует, поэтому его легко тестировать и переиспользовать.
 
 ## Требования
 
@@ -40,8 +32,7 @@ gc-memory-analyzer/
 ## Запуск
 
 ```bash
-# из корня репозитория
-go run ./cmd/server
+make run
 ```
 
 В логах увидите что-то вроде:
@@ -134,8 +125,3 @@ scrape_configs:
       - targets: ['localhost:8080']
 ```
 
-## Как это работает (двумя абзацами)
-
-При каждом GET `/metrics` обработчик вызывает `RuntimeCollector.Collect(ctx)`. Тот делает `runtime.ReadMemStats(&ms)` (это краткий stop-the-world — порядок микросекунд), плюс `debug.ReadGCStats(&gc)`, и упаковывает выбранные поля в нейтральный список `[]metrics.Metric` (имя/help/тип/значение). После этого `PrometheusFormatter.Format(w, ms)` пишет их в ответ в text exposition format с сортировкой по имени.
-
-Параметр `GC_PERCENT` применяется ровно один раз при старте через `debug.SetGCPercent`. Это и есть та самая «настройка рантайма», о которой просит задание: 100 — дефолт Go, 50 — гонять GC чаще (нужнее CPU, меньше пиковая память), 200 — наоборот. Эндпоинты `pprof` подключены к нашему `*http.ServeMux` явно (без побочного импорта), чтобы не цеплять `http.DefaultServeMux` и иметь возможность выключить их флагом.
