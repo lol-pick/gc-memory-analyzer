@@ -1,0 +1,34 @@
+# Примеры запросов к gc-memory-analyzer.
+# Формат совместим с расширениями REST Client (VSCode) и IntelliJ HTTP Client.
+
+### Корневая страница со списком эндпоинтов
+GET http://localhost:8080/
+
+### Health-check
+GET http://localhost:8080/healthz
+
+### Все метрики (Prometheus exposition format)
+GET http://localhost:8080/metrics
+
+### Индекс pprof
+GET http://localhost:8080/debug/pprof/
+
+### Снимок кучи
+GET http://localhost:8080/debug/pprof/heap
+
+### Состояние всех горутин
+GET http://localhost:8080/debug/pprof/goroutine
+
+### CPU-профиль за 30 секунд (загружается ~30 сек)
+GET http://localhost:8080/debug/pprof/profile?seconds=30
+
+### Трейс рантайма за 5 секунд
+GET http://localhost:8080/debug/pprof/trace?seconds=5
+
+# ---------- то же самое через curl ----------
+#
+#   curl -s http://localhost:8080/metrics
+#   curl -s http://localhost:8080/metrics | grep -E 'num_gc|gc_pause|gc_cpu'
+#   curl -s -o heap.out http://localhost:8080/debug/pprof/heap && go tool pprof heap.out
+#   go tool pprof "http://localhost:8080/debug/pprof/profile?seconds=30"
+#   curl -s -o trace.out "http://localhost:8080/debug/pprof/trace?seconds=5" && go tool trace trace.out
